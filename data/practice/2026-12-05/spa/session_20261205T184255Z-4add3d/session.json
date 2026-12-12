@@ -1,0 +1,136 @@
+{
+  "schema_version": 1,
+  "session": {
+    "session_id": "20261205T184255Z-4add3d",
+    "type": "practice",
+    "track": "spa",
+    "layout": null,
+    "car": "rss_formula_hybrid_2026",
+    "started_at": "2026-12-05T18:42:55+00:00"
+  },
+  "source": {
+    "raw_session_type": 0,
+    "raw_session_type_name": "PRACTICE",
+    "sm_version": "1.7",
+    "ac_version": "1.16.4",
+    "track_length_m": 6943.57275390625,
+    "penalties_enabled": true
+  },
+  "recorder": {
+    "version": "0.1.0",
+    "sample_rate_hz": 20.0,
+    "channel_groups": [
+      "core",
+      "position",
+      "dynamics",
+      "tyres",
+      "lap",
+      "energy"
+    ],
+    "lap_policy": {
+      "name": "heuristic_v1",
+      "min_lap_time_ms": 10000,
+      "max_tyres_out": 2,
+      "max_start_offset_ms": 5000
+    }
+  },
+  "units": {
+    "elapsed_ms": "ms",
+    "distance_m": "m",
+    "speed_kmh": "km/h",
+    "rpm": "rpm",
+    "gear": "-1=R, 0=N, 1..n",
+    "throttle": "0..1",
+    "brake": "0..1",
+    "steering": "as exposed by AC",
+    "spline_position": "0..1",
+    "distance_traveled_m": "m",
+    "world_x_m": "m",
+    "world_y_m": "m",
+    "world_z_m": "m",
+    "velocity_x_ms": "m/s",
+    "velocity_y_ms": "m/s",
+    "velocity_z_ms": "m/s",
+    "accel_x_g": "g",
+    "accel_y_g": "g",
+    "accel_z_g": "g",
+    "wheel_speed_fl_rad_s": "rad/s",
+    "wheel_speed_fr_rad_s": "rad/s",
+    "wheel_speed_rl_rad_s": "rad/s",
+    "wheel_speed_rr_rad_s": "rad/s",
+    "suspension_travel_fl_m": "m",
+    "suspension_travel_fr_m": "m",
+    "suspension_travel_rl_m": "m",
+    "suspension_travel_rr_m": "m",
+    "wheel_load_fl_n": "N",
+    "wheel_load_fr_n": "N",
+    "wheel_load_rl_n": "N",
+    "wheel_load_rr_n": "N",
+    "tyre_core_temp_fl_c": "degC",
+    "tyre_core_temp_fr_c": "degC",
+    "tyre_core_temp_rl_c": "degC",
+    "tyre_core_temp_rr_c": "degC",
+    "tyre_pressure_fl_psi": "psi",
+    "tyre_pressure_fr_psi": "psi",
+    "tyre_pressure_rl_psi": "psi",
+    "tyre_pressure_rr_psi": "psi",
+    "tyre_wear_fl": "AC wear value (scale to confirm live)",
+    "tyre_wear_fr": "AC wear value (scale to confirm live)",
+    "tyre_wear_rl": "AC wear value (scale to confirm live)",
+    "tyre_wear_rr": "AC wear value (scale to confirm live)",
+    "sector_index": "0-based",
+    "last_sector_time_ms": "ms",
+    "tyres_out": "count",
+    "penalty_time_s": "s",
+    "fuel_l": "l",
+    "damage_front": "AC damage value (scale to confirm live)",
+    "damage_rear": "AC damage value (scale to confirm live)",
+    "damage_left": "AC damage value (scale to confirm live)",
+    "damage_right": "AC damage value (scale to confirm live)",
+    "damage_centre": "AC damage value (scale to confirm live)"
+  },
+  "status": "complete",
+  "ended_at": "2026-12-05T18:51:59+00:00",
+  "end_reason": "session_ended",
+  "restarts": 0,
+  "laps": [
+    {
+      "file": "lap_001.json",
+      "lap_id": "20261205T184255Z-4add3d-r1-l1",
+      "number": 1,
+      "run": 1,
+      "lap_time_ms": 135371
+    },
+    {
+      "file": "lap_002.json",
+      "lap_id": "20261205T184255Z-4add3d-r1-l2",
+      "number": 2,
+      "run": 1,
+      "lap_time_ms": 125652
+    },
+    {
+      "file": "lap_003.json",
+      "lap_id": "20261205T184255Z-4add3d-r1-l3",
+      "number": 3,
+      "run": 1,
+      "lap_time_ms": 123942
+    }
+  ],
+  "discarded": [
+    {
+      "number": 4,
+      "run": 1,
+      "reason": "track_limits",
+      "lap_time_ms": 133709,
+      "detail": "4 tyres out (limit 2)"
+    },
+    {
+      "number": 5,
+      "run": 1,
+      "reason": "session_ended",
+      "lap_time_ms": null,
+      "detail": ""
+    }
+  ],
+  "discarded_total": 2
+}

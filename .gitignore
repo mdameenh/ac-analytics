@@ -1,0 +1,17 @@
+# environments and caches
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# recorder logs and diagnostics (the laps themselves go to data/ and are committed on purpose)
+logs/
+*.jsonl
+recordings/   # the old default output folder
+
+# generated for the dashboard (the workflow builds it)
+index.json
+_site/
+
+# overlay window position (written by the app in the repository folder)
+overlay-position.json
