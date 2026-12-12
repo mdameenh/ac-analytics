@@ -1,19 +1,19 @@
 {
   "schema_version": 1,
   "session": {
-    "session_id": "20261212T215028Z-8792e5",
+    "session_id": "20261212T230155Z-bc4195",
     "type": "practice",
-    "track": "abudhabi_euroracers_v2",
-    "layout": "gp",
+    "track": "abu_dhabi_2021_chq",
+    "layout": null,
     "car": "rss_formula_hybrid_2026",
-    "started_at": "2026-12-12T21:50:28+00:00"
+    "started_at": "2026-12-12T23:01:55+00:00"
   },
   "source": {
     "raw_session_type": 0,
     "raw_session_type_name": "PRACTICE",
     "sm_version": "1.7",
     "ac_version": "1.16.4",
-    "track_length_m": 5473.23583984375,
+    "track_length_m": 5232.08740234375,
     "penalties_enabled": true
   },
   "recorder": {
