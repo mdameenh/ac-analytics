@@ -1,19 +1,19 @@
 {
   "schema_version": 1,
   "session": {
-    "session_id": "20261205T184255Z-4add3d",
+    "session_id": "20261213T193934Z-3f542e",
     "type": "practice",
-    "track": "spa",
+    "track": "abu_dhabi_2021_chq",
     "layout": null,
     "car": "rss_formula_hybrid_2026",
-    "started_at": "2026-12-05T18:42:55+00:00"
+    "started_at": "2026-12-13T19:39:34+00:00"
   },
   "source": {
     "raw_session_type": 0,
     "raw_session_type_name": "PRACTICE",
     "sm_version": "1.7",
     "ac_version": "1.16.4",
-    "track_length_m": 6943.57275390625,
+    "track_length_m": 5232.08740234375,
     "penalties_enabled": true
   },
   "recorder": {
@@ -89,48 +89,11 @@
     "damage_right": "AC damage value (scale to confirm live)",
     "damage_centre": "AC damage value (scale to confirm live)"
   },
-  "status": "complete",
-  "ended_at": "2026-12-05T18:51:59+00:00",
-  "end_reason": "session_ended",
+  "status": "recording",
+  "ended_at": null,
+  "end_reason": null,
   "restarts": 0,
-  "laps": [
-    {
-      "file": "lap_001.json",
-      "lap_id": "20261205T184255Z-4add3d-r1-l1",
-      "number": 1,
-      "run": 1,
-      "lap_time_ms": 135371
-    },
-    {
-      "file": "lap_002.json",
-      "lap_id": "20261205T184255Z-4add3d-r1-l2",
-      "number": 2,
-      "run": 1,
-      "lap_time_ms": 125652
-    },
-    {
-      "file": "lap_003.json",
-      "lap_id": "20261205T184255Z-4add3d-r1-l3",
-      "number": 3,
-      "run": 1,
-      "lap_time_ms": 123942
-    }
-  ],
-  "discarded": [
-    {
-      "number": 4,
-      "run": 1,
-      "reason": "track_limits",
-      "lap_time_ms": 133709,
-      "detail": "4 tyres out (limit 2)"
-    },
-    {
-      "number": 5,
-      "run": 1,
-      "reason": "session_ended",
-      "lap_time_ms": null,
-      "detail": ""
-    }
-  ],
-  "discarded_total": 2
+  "laps": [],
+  "discarded": [],
+  "discarded_total": 0
 }
