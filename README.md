@@ -6,7 +6,7 @@ Personal Assetto Corsa lap analytics in one repository:
   kept lap as a JSON file. It never touches the game or Content Manager and never reads or stores the
   player name.
 - **Dashboard** (`site/`): a static web page (plain HTML, CSS and JS, no framework, no backend) that
-  shows those laps: best-lap, average and top speed, a sortable lap table, telemetry charts for up to three laps
+  shows those laps: best-lap, average and top speed, the ideal lap (best sector of every lap) with an optional target-time gap per sector, a sortable table of the fastest 10 laps, telemetry charts for up to three laps
   compared over distance, and a track map. Practice only for now; Race is marked "soon".
 
 The recorder serves the dashboard on your own computer while it runs (below), so nothing has to be
@@ -15,12 +15,12 @@ workflow in `.github/workflows/pages.yml`.
 
 ```
 start-recorder.bat   double-click to start the recorder (tray icon, overlay, local dashboard)
-recorder/    the recorder: connection, session and lap detection, JSON writer, tray app, command line
+recorder/    the recorder: connection, session and lap detection, JSON writer, tray app, overlay, local dashboard
 site/        the dashboard (index.html, styles.css, app.js, fonts/)
 data/        the recorded laps (written by the recorder, read by the dashboard, published when you commit them)
 schema/      JSON Schemas of the lap and session files (one copy, used by both parts)
 scripts/     dev.ps1 / dev.sh (development environment), build_index.py (validate data/)
-docs/        recorder notes: channels.md (generated), laps.md (lap rules, file format, crash safety)
+docs/        laps.md (lap rules, file format, crash safety)
 tests/       all tests (the dashboard build tests use tests/fixtures/, never data/)
 ```
 
@@ -60,6 +60,19 @@ where the dashboard and git expect it: see "Publish laps" below. To change setti
 rules, folders), copy `ac-recorder.example.json` to `ac-recorder.json` (same folder) and edit it.
 Laps from before this change are in `recordings\`; move their `practice\` folders into `data\`.
 
+### Start it from Content Manager
+
+Content Manager can start the recorder for you. Open **Settings → Content Manager → Drive**, find the
+"AC related events" commands and enter, for the event that runs before the race (use your own folder):
+
+```
+"C:\path\to\ac-analytics\start-recorder.bat" --quiet
+```
+
+`--quiet` makes a start while the recorder is already running do nothing, with no message, so it does
+not matter if Content Manager runs the command before every race. The recorder then stays in the tray until
+you choose **Quit** (nothing keeps running in the background after that).
+
 ### Dashboard on your computer
 
 While the tray app runs it also serves the dashboard at `http://localhost:8765/` (this computer only;
@@ -89,20 +102,9 @@ AC; exclusive fullscreen may hide it, so use borderless (Content Manager: Settin
 off). It needs tkinter, which ships with python.org Python on Windows; if it
 is missing the app runs tray-only.
 
-From source, without the tray (diagnostics):
-
-```powershell
-python -m recorder.tray                      # the tray app
-python -m recorder.main record               # record to .\data (Ctrl+C to stop), one line per lap
-python -m recorder.main validate data       # check files, list laps per session with discard reasons
-python -m recorder.main monitor              # connection + Practice/Race classification
-python -m recorder.main snapshot             # key values once
-python -m recorder.main sample --seconds 60 --out logs\diag\run1.jsonl   # 20 Hz diagnostics
-python -m recorder.main channels
-```
-
-`record` options: `--data-dir`, `--rate`, `--seconds`, `--config file.json`. Every command accepts
-`--simulate practice|race|qualify|restart|exit` to run against a fake game on any OS.
+From source: `python -m recorder` starts the same tray app. Options: `--data-dir`, `--config file.json`,
+`--no-overlay`, `--no-dashboard`, `--quiet`, and `--simulate practice|race|qualify|restart|exit` to run
+against a fake game on any OS.
 
 ## Publish laps (optional)
 
@@ -122,8 +124,8 @@ name is never stored. Check what you commit.
 
 ## Why was my lap discarded?
 
-`python -m recorder.main validate data` prints each discarded lap with its reason and the numbers
-behind it, e.g. `partial_lap (the recorder's first sample is 45050 ms into the lap ...)`. The tray menu
+`session.json` (the `discarded` list) and `logs\recorder.log` give each discarded lap's reason and the
+numbers behind it, e.g. `partial_lap (the recorder's first sample is 45050 ms into the lap ...)`. The tray menu
 shows the last lap's outcome and `logs\recorder.log` has every decision. The rules are in `docs/laps.md`;
 the ones you will see in normal use:
 

@@ -310,6 +310,8 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--config", help=f"settings file (default: {CONFIG_NAME} next to the program, if present)")
     parser.add_argument("--no-overlay", action="store_true", help="do not show the always-on-top status window")
     parser.add_argument("--no-dashboard", action="store_true", help="do not serve the dashboard on this computer")
+    parser.add_argument("--quiet", action="store_true",
+                        help="if the recorder is already running, do nothing (no message): for Content Manager's start command")
     parser.add_argument("--simulate", help=argparse.SUPPRESS)  # development: fake game instead of the real one
     parser.add_argument("--version", action="version", version=f"{APP_NAME} {__version__}")
     args = parser.parse_args(argv)
@@ -329,6 +331,9 @@ def main(argv: Optional[list[str]] = None) -> int:
 
     guard = SingleInstance()
     if not guard.acquired:
+        if args.quiet:
+            log.info("already running; nothing to do")
+            return 0
         message_box(APP_NAME, "AC Recorder is already running (look for its icon near the clock).")
         return 1
 

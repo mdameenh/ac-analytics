@@ -49,6 +49,7 @@ const state = {
   index: null,
   laps: [],            // laps matching the filters
   selected: [],        // lap ids, in selection order (this decides the colour)
+  filtered: [],        // all laps matching the filters (the ideal lap uses these)
   totalLaps: 0,        // laps matching the filters (the table shows only the fastest TOP_LAPS)
   sortKey: "lap_time_ms",
   sortDir: "asc",
@@ -107,6 +108,68 @@ function renderSummary(sessions, laps) {
 
   $("bestAvg").textContent = fmtSpeed(bestLap?.avg_speed_kmh);
   $("bestTop").textContent = fmtSpeed(bestLap?.top_speed_kmh);
+}
+
+// -- ideal lap and target -----------------------------------------------------------------------------
+
+const targetKey = (track) => `ac-target:${track}`;
+const signed = (ms) => `${ms > 0 ? "+" : ms < 0 ? "−" : "±"}${(Math.abs(ms) / 1000).toFixed(3)}`;
+
+function readTarget(track) {
+  try { return localStorage.getItem(targetKey(track)) || ""; } catch { return ""; }
+}
+function storeTarget(track, text) {
+  try { text ? localStorage.setItem(targetKey(track), text) : localStorage.removeItem(targetKey(track)); } catch { /* private mode */ }
+}
+
+function renderIdeal(laps) {
+  const tracks = new Set(laps.map((l) => `${l.track}|${l.layout ?? ""}`));
+  const cars = new Set(laps.map((l) => l.car));
+  const empty = $("idealEmpty"), body = $("idealBody"), input = $("targetInput");
+  const message = !laps.length ? "No laps match these filters."
+    : tracks.size > 1 || cars.size > 1 ? "Pick one track and one car to see the ideal lap."
+    : null;
+  const ideal = message ? null : Ideal.computeIdeal(laps);
+  const track = laps[0]?.track ?? "";
+
+  input.disabled = !ideal;
+  if (!ideal) {
+    empty.textContent = message || "No lap has complete sector times, so there is no ideal lap yet.";
+    empty.hidden = false; body.hidden = true;
+    return;
+  }
+  empty.hidden = true; body.hidden = false;
+  if (document.activeElement !== input) input.value = readTarget(track);
+
+  $("idealTime").textContent = fmtTime(ideal.total);
+  $("idealGain").textContent = ideal.gainOverBestLap > 0
+    ? `${(ideal.gainOverBestLap / 1000).toFixed(3)}s faster than your best lap · ${ideal.count} laps used`
+    : `Your best lap is already the ideal lap · ${ideal.count} laps used`;
+
+  const cell = (v, cls = "") => `<td class="num ${cls}">${v}</td>`;
+  const rows = [
+    `<tr><td>Best sector</td>${ideal.best.map((v) => cell(fmtTime(v), "good")).join("")}${cell(fmtTime(ideal.total))}</tr>`,
+    `<tr><td>Your best lap</td>${ideal.inBestLap.map((v) => cell(fmtTime(v))).join("")}${cell(fmtTime(ideal.bestLap.lap_time_ms))}</tr>`,
+    `<tr><td>Lost in it</td>${ideal.lost.map((v) => cell(v ? signed(v) : "–", v ? "bad" : "")).join("")}${cell(ideal.gainOverBestLap ? signed(ideal.gainOverBestLap) : "–", ideal.gainOverBestLap ? "bad" : "")}</tr>`,
+  ];
+  const target = Ideal.parseTime(input.value);
+  input.setAttribute("aria-invalid", input.value.trim() && target == null ? "true" : "false");
+  if (target != null) {
+    const parts = Ideal.splitTarget(target, ideal.best);
+    const gap = (v) => cell(signed(v), v <= 0 ? "good" : "bad");
+    rows.push(
+      `<tr><td>Target</td>${parts.map((v) => cell(fmtTime(v))).join("")}${cell(fmtTime(target))}</tr>`,
+      `<tr><td>Best lap vs target</td>${ideal.inBestLap.map((v, i) => gap(v - parts[i])).join("")}${gap(ideal.bestLap.lap_time_ms - target)}</tr>`,
+      `<tr><td>Ideal lap vs target</td>${ideal.best.map((v, i) => gap(v - parts[i])).join("")}${gap(ideal.total - target)}</tr>`,
+    );
+  }
+  $("idealRows").innerHTML = rows.join("");
+}
+
+function onTargetInput() {
+  const track = state.filtered[0]?.track ?? "";
+  storeTarget(track, $("targetInput").value.trim());
+  renderIdeal(state.filtered);
 }
 
 /** Static numbers for the whole lap, shown next to the lap number. */
@@ -204,6 +267,7 @@ function seriesFor(doc, cfg) {
   const xi = doc.columns.indexOf("distance_m");
   const yi = doc.columns.indexOf(cfg.key);
   if (xi < 0 || yi < 0) return [];
+  const ti = doc.columns.indexOf("elapsed_ms");
   const points = [];
   let prev = -Infinity;
   for (const row of doc.samples) {
@@ -212,8 +276,9 @@ function seriesFor(doc, cfg) {
     if (!Number.isFinite(d)) continue;
     if (d < prev - 100) break;
     prev = d;
-    if (Number.isFinite(v)) points.push({ x: d, y: v * (cfg.scale ?? 1) });
+    if (Number.isFinite(v)) points.push({ x: d, y: v * (cfg.scale ?? 1), t: ti < 0 ? 0 : row[ti] });
   }
+  if (cfg.key === "gear" && ti >= 0) return Clean.dropShiftNeutrals(points); // the game shows N for a moment in a shift
   return points;
 }
 
@@ -474,6 +539,7 @@ function render() {
   const sessions = matchingSessions();
   const all = sessions.flatMap((s) => s.laps);
   state.totalLaps = all.length;
+  state.filtered = all;
   state.laps = [...all].sort((a, b) => a.lap_time_ms - b.lap_time_ms).slice(0, TOP_LAPS);
   state.selected = state.selected.filter((id) => state.laps.some((l) => l.lap_id === id));
   if (!state.selected.length && state.laps.length) {
@@ -481,6 +547,7 @@ function render() {
   }
   $("selectionNote").textContent = `Select up to ${MAX_COMPARE} laps to compare`;
   renderSummary(sessions, all);
+  renderIdeal(all);
   renderTable();
   renderTelemetry();
 }
@@ -501,6 +568,7 @@ async function init() {
     fillSelect("dateFilter", sessions.map((s) => s.started_at.slice(0, 10)), "All dates");
     fillSelect("carFilter", sessions.map((s) => s.car), "All cars");
     for (const id of ["trackFilter", "dateFilter", "carFilter"]) $(id).addEventListener("change", onFilterChange);
+    $("targetInput").addEventListener("input", onTargetInput);
     $("clearFilters").addEventListener("click", () => { resetFilters(); onFilterChange(); });
 
     $("lapRows").addEventListener("click", (e) => {

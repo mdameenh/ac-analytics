@@ -44,6 +44,7 @@ from dataclasses import dataclass, field
 from typing import Any, Mapping, Optional
 
 from recorder.config import Config
+from recorder.sectors import sector_times
 
 log = logging.getLogger(__name__)
 
@@ -333,10 +334,11 @@ class LapDetector:
             return
         best_after = v.get("best_lap_time_ms")
         improved = best_after is not None and (p.best_before is None or best_after < p.best_before)
-        sectors = _sector_times(p.lap.samples)
         # The final sector's time is only trusted if the game's reading actually changed;
         # a reading that never changed (or equals the previous one) is stored as null, not guessed.
-        sectors.append(v.get("last_sector_time_ms") if sector_updated else None)
+        final = v.get("last_sector_time_ms") if sector_updated else None
+        rows = [(x.get("sector_index"), x.get("last_sector_time_ms")) for x in p.lap.samples]
+        sectors = sector_times(rows, final, last_time)
         out.append(self._evaluate(p.lap, last_time, sectors, improved))
 
     # -- evaluation --------------------------------------------------------------------------
@@ -399,26 +401,3 @@ class LapDetector:
         if lap.penalty_added > 0:
             return "penalty", f"{lap.penalty_added} s penalty added"
         return None, ""
-
-
-def _sector_times(samples: list[dict[str, Any]]) -> list[Optional[int]]:
-    """Sector times for all but the last sector, read where the sector index advances.
-
-    The game updates its last-sector time a tick or so after the index changes, so the first
-    value that differs from the pre-change reading within 3 samples is taken. Whether the game
-    reports per-sector or cumulative times is unverified; values are stored as reported.
-    """
-    times: list[Optional[int]] = []
-    for i in range(1, len(samples)):
-        before, after = samples[i - 1].get("sector_index"), samples[i].get("sector_index")
-        if before is None or after is None or after != before + 1:
-            continue
-        previous = samples[i - 1].get("last_sector_time_ms")
-        value = None
-        for j in range(i, min(i + 4, len(samples))):
-            candidate = samples[j].get("last_sector_time_ms")
-            if candidate is not None and candidate != previous:
-                value = candidate
-                break
-        times.append(value)
-    return times

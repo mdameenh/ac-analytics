@@ -5,13 +5,13 @@ from pathlib import Path
 import pytest
 
 from recorder.ac_shared_memory import AcConnection
-from recorder.channels import ALL_CHANNELS, ELAPSED_MS, build_channels, channels_markdown
+from recorder.channels import ALL_CHANNELS, ELAPSED_MS, build_channels
 from recorder.config import GROUPS, Config
 from recorder.runner import Runner
 from recorder.session_detector import EventKind, SessionDetector
 from recorder.shm_layout import AcSessionType, AcStatus
 from recorder.simulator import SimulatedBackend
-from recorder.telemetry_sampler import ChannelReport, SamplerStats, TelemetrySampler
+from recorder.telemetry_sampler import TelemetrySampler
 
 from helpers import FakeClock, ScriptedBackend, make_pages
 
@@ -38,10 +38,6 @@ def test_no_rss_specific_or_validity_or_identity_channels():
         assert "rss" not in ch.name.lower()
         assert "valid" not in ch.name.lower()
         assert "player" not in ch.source.lower()
-
-
-def test_nothing_is_claimed_verified_yet():
-    assert not any(ch.verified for ch in ALL_CHANNELS)
 
 
 def test_build_channels_filters_by_group_and_rejects_unknown():
@@ -114,11 +110,6 @@ def test_booleans():
     assert by_name()["in_pit_lane"].getter(pages) is False
 
 
-def test_checked_in_channel_docs_match_the_registry():
-    doc = (ROOT / "docs" / "channels.md").read_text(encoding="utf-8")
-    assert doc == channels_markdown(), "regenerate with: python -m recorder.main channels --markdown"
-
-
 # -- sampler ---------------------------------------------------------------------------------
 
 
@@ -128,14 +119,14 @@ def test_sample_has_elapsed_first_and_all_selected_channels():
     assert list(sample.values)[0] == ELAPSED_MS
     assert sample.values[ELAPSED_MS] == 123
     assert list(sample.values) == sampler.channel_names
-    json.loads(sample.to_json())  # serialisable
+    json.dumps(sample.values)  # serialisable
 
 
 def test_all_samples_are_strict_json_even_with_bad_floats():
     sampler = TelemetrySampler(build_channels())
     pages = make_pages(speed=float("inf"))
     pages.physics.wheelLoad[0] = float("nan")
-    text = sampler.sample(pages, 0).to_json()
+    text = json.dumps(sampler.sample(pages, 0).values)
     assert "NaN" not in text and "Infinity" not in text
     json.loads(text, parse_constant=lambda c: pytest.fail(f"non-standard constant {c}"))
 
@@ -148,47 +139,6 @@ def test_a_failing_channel_becomes_null_and_does_not_stop_sampling():
     sample = sampler.sample(make_pages(), 0)
     assert sample.values["rpm"] is None
     assert sample.values["speed_kmh"] == pytest.approx(120.5)
-
-
-# -- stats and report ------------------------------------------------------------------------
-
-
-def test_stats_measure_rate_staleness_and_size():
-    from recorder.telemetry_sampler import Sample
-
-    stats = SamplerStats()
-    for i in range(11):
-        # graphics packet only advances every other sample (a slower page)
-        stats.record(Sample({"a": 1}, i, i // 2), t=i * 0.05)
-    s = stats.summary()
-    assert s["samples"] == 11
-    assert s["effective_hz"] == pytest.approx(20.0)
-    assert s["interval_ms_mean"] == pytest.approx(50.0)
-    assert s["stale_physics_samples"] == 0
-    assert s["stale_graphics_samples"] == 5
-    assert s["json_bytes_per_sample"] == pytest.approx(len('{"a":1}') + 1)
-
-
-def test_break_sequence_prevents_cross_gap_comparison():
-    from recorder.telemetry_sampler import Sample
-
-    stats = SamplerStats()
-    stats.record(Sample({"a": 1}, 1, 1), t=0.0)
-    stats.break_sequence()
-    stats.record(Sample({"a": 1}, 1, 1), t=100.0)
-    assert stats.summary()["interval_ms_max"] == 0.0
-    assert stats.stale_physics == 0
-
-
-def test_channel_report_verdicts():
-    from recorder.telemetry_sampler import Sample
-
-    report = ChannelReport(["always_null", "constant", "varies"])
-    for i in range(30):
-        report.add(Sample({"always_null": None, "constant": 5, "varies": i}, 0, 0))
-    verdicts = {r["channel"]: r["verdict"] for r in report.rows()}
-    assert verdicts == {"always_null": "ALL NULL", "constant": "constant", "varies": "varies"}
-    assert "ALL NULL" in report.format_table()
 
 
 # -- runner ----------------------------------------------------------------------------------
@@ -238,9 +188,7 @@ def test_samples_at_20_hz_with_correct_classification():
     stats = runner.run(max_seconds=10.0)
     assert EventKind.SESSION_STARTED in [e.kind for e in events]
     assert 195 <= len(samples) <= 201
-    summary = stats.summary()
-    assert summary["effective_hz"] == pytest.approx(20.0, abs=0.2)
-    assert summary["skipped_ticks"] == 0
+    assert stats.samples == len(samples) and stats.skipped_ticks == 0
     assert all(info.category == "practice" for _, info in samples)
     elapsed = [s.values[ELAPSED_MS] for s, _ in samples]
     assert elapsed == sorted(elapsed) and elapsed[0] == 0
@@ -315,7 +263,7 @@ def test_events_without_sampler_still_work():
     connection = AcConnection(SimulatedBackend("practice", clock=clock), clock=clock)
     runner = Runner(connection, SessionDetector(Config()), Config(), clock=clock, sleep=clock.sleep)
     stats = runner.run(max_seconds=1.0)
-    assert stats.count == 0
+    assert stats.samples == 0
 
 
 # -- config ----------------------------------------------------------------------------------

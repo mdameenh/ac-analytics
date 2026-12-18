@@ -23,7 +23,7 @@ import logging
 import os
 import re
 import tempfile
-from datetime import datetime, timedelta, timezone, tzinfo
+from datetime import datetime, timezone, tzinfo
 from pathlib import Path
 from typing import Any, Callable, Mapping, Optional
 
@@ -240,14 +240,6 @@ class SessionStore:
     @property
     def session_path(self) -> Path:
         return self.dir / "session.json"
-
-    @property
-    def kept_count(self) -> int:
-        return len(self._kept)
-
-    @property
-    def discarded_count(self) -> int:
-        return self._discarded_total
 
     def begin(self) -> None:
         self.dir.mkdir(parents=True, exist_ok=False)  # session ids are unique: never reuse a dir

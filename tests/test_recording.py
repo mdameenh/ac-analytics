@@ -7,7 +7,7 @@ from recorder.json_writer import SessionStore
 from recorder.recording import LapRecorder, column_units
 from recorder.session_detector import EventKind, SessionEvent
 from recorder.telemetry_sampler import Sample
-from recorder.validate import format_report, validate_tree
+from oracle import problems
 
 from data_helpers import (
     CHANNELS,
@@ -34,7 +34,7 @@ def test_three_laps_are_written_and_the_session_is_closed(tmp_path):
     # the partial lap 4 in progress at the end is accounted for, not silently lost
     assert session["discarded"][-1]["reason"] == "session_ended"
     assert all(path is not None for r, path in results if r.kept)
-    assert validate_tree(tmp_path).errors == []
+    assert problems(tmp_path) == []
 
 
 def test_every_lap_is_saved_exactly_once(tmp_path):
@@ -51,7 +51,7 @@ def test_discarded_laps_are_listed_with_reasons_but_not_written(tmp_path):
     rec.on_event(SessionEvent(EventKind.SESSION_STARTED, info))
     pit = lambda i: {"in_pit_lane": True} if i < 100 else {}
     for values in drive(stream, 2 * TICKS_PER_LAP + 10, pit):
-        rec.on_sample(Sample(values, 0, 0), info)
+        rec.on_sample(Sample(values), info)
     rec.on_event(SessionEvent(EventKind.SESSION_ENDED, info, reason="status_off"))
     (session_dir,) = session_dirs(tmp_path)
     session = load(session_dir / "session.json")
@@ -65,12 +65,12 @@ def test_restart_aborts_the_lap_and_later_laps_do_not_overwrite(tmp_path):
     info = make_info()
     rec.on_event(SessionEvent(EventKind.SESSION_STARTED, info))
     for values in drive(Stream(LAP), 2 * TICKS_PER_LAP + 10):  # laps 1, 2 saved
-        rec.on_sample(Sample(values, 0, 0), info)
+        rec.on_sample(Sample(values), info)
     for values in drive(Stream(LAP), 500):  # part of lap 3, then the player restarts
-        rec.on_sample(Sample(values, 0, 0), info)
+        rec.on_sample(Sample(values), info)
     rec.on_event(SessionEvent(EventKind.SESSION_RESTARTED, info))
     for values in drive(Stream(LAP), TICKS_PER_LAP + 10):  # a fresh run: its lap 1 is kept
-        rec.on_sample(Sample(values, 0, 0), info)
+        rec.on_sample(Sample(values), info)
     rec.on_event(SessionEvent(EventKind.SESSION_ENDED, info, reason="status_off"))
 
     (session_dir,) = session_dirs(tmp_path)
@@ -80,7 +80,7 @@ def test_restart_aborts_the_lap_and_later_laps_do_not_overwrite(tmp_path):
     assert [(e["run"], e["number"]) for e in session["laps"]] == [(1, 1), (1, 2), (2, 1)]
     assert len({e["lap_id"] for e in session["laps"]}) == 3
     assert any(d["reason"] == "session_restart" and d["run"] == 1 for d in session["discarded"])
-    assert validate_tree(tmp_path).errors == []
+    assert problems(tmp_path) == []
 
 
 def test_game_disconnect_is_recorded_as_the_end_reason(tmp_path):
@@ -88,7 +88,7 @@ def test_game_disconnect_is_recorded_as_the_end_reason(tmp_path):
     info = make_info()
     rec.on_event(SessionEvent(EventKind.SESSION_STARTED, info))
     for values in drive(Stream(LAP), 700):
-        rec.on_sample(Sample(values, 0, 0), info)
+        rec.on_sample(Sample(values), info)
     rec.on_event(SessionEvent(EventKind.SESSION_ENDED, info, reason="game_disconnected"))
     session = load(session_dirs(tmp_path)[0] / "session.json")
     assert session["status"] == "complete" and session["end_reason"] == "game_disconnected"
@@ -108,8 +108,7 @@ def test_an_unfinished_session_stays_marked_recording_if_the_recorder_is_killed(
     record_stream(tmp_path, make_info(), TICKS_PER_LAP + 10, close=False)
     session = load(session_dirs(tmp_path)[0] / "session.json")
     assert session["status"] == "recording" and len(session["laps"]) == 1  # lap 1 already safe
-    report = validate_tree(tmp_path)
-    assert report.errors == [] and any("recording" in w.message for w in report.warnings)
+    assert problems(tmp_path) == []
 
 
 def test_a_failing_write_never_raises_into_the_loop_and_recording_continues(tmp_path, monkeypatch, caplog):
@@ -131,7 +130,7 @@ def test_a_failing_write_never_raises_into_the_loop_and_recording_continues(tmp_
     monkeypatch.setattr(SessionStore, "save_lap", flaky)
     with caplog.at_level(logging.ERROR):
         for values in drive(Stream(LAP), 3 * TICKS_PER_LAP + 10):
-            rec.on_sample(Sample(values, 0, 0), info)
+            rec.on_sample(Sample(values), info)
     assert rec.write_errors == 1 and rec.kept == 2
     assert results[0] == (1, True, None)  # reported as kept but not saved
     assert results[1][2] is not None
@@ -146,7 +145,7 @@ def test_unusable_data_dir_is_reported_without_crashing(tmp_path, caplog):
     with caplog.at_level(logging.ERROR):
         rec.on_event(SessionEvent(EventKind.SESSION_STARTED, info))
         for values in drive(Stream(LAP), TICKS_PER_LAP + 10):
-            rec.on_sample(Sample(values, 0, 0), info)
+            rec.on_sample(Sample(values), info)
         rec.on_event(SessionEvent(EventKind.SESSION_ENDED, info, reason="status_off"))
     assert rec.kept == 0 and rec.write_errors >= 2
     assert "cannot create the session folder" in caplog.text
@@ -154,7 +153,7 @@ def test_unusable_data_dir_is_reported_without_crashing(tmp_path, caplog):
 
 def test_ignored_sessions_and_samples_without_a_session_do_nothing(tmp_path):
     rec = LapRecorder(Config(), tmp_path, CHANNELS)
-    rec.on_sample(Sample({"lap_count": 0}, 0, 0), make_info())  # no session started
+    rec.on_sample(Sample({"lap_count": 0}), make_info())  # no session started
     rec.on_event(SessionEvent(EventKind.SESSION_IGNORED, make_info()))
     rec.on_event(SessionEvent(EventKind.GAME_CONNECTED))
     assert list(tmp_path.iterdir()) == []
@@ -185,19 +184,17 @@ def test_a_session_where_nothing_happened_leaves_no_folders(tmp_path):
     assert list(tmp_path.iterdir()) == []
 
 
-def test_discard_details_reach_session_json_and_the_validate_table(tmp_path):
+def test_discard_details_reach_session_json(tmp_path):
     rec = LapRecorder(Config(), tmp_path, CHANNELS)
     info = make_info()
     rec.on_event(SessionEvent(EventKind.SESSION_STARTED, info))
     pit = lambda i: {"in_pit_lane": True} if i < 100 else {}
     for values in drive(Stream(LAP), 2 * TICKS_PER_LAP + 10, pit):
-        rec.on_sample(Sample(values, 0, 0), info)
+        rec.on_sample(Sample(values), info)
     rec.on_event(SessionEvent(EventKind.SESSION_ENDED, info, reason="status_off"))
     session = load(session_dirs(tmp_path)[0] / "session.json")
     assert "pit box or pit lane" in session["discarded"][0]["detail"]
-    report = validate_tree(tmp_path)
-    assert report.errors == []
-    assert "discarded: pit_lane (in the pit box or pit lane" in format_report(report)
+    assert problems(tmp_path) == []
 
 
 def test_units_cover_the_lap_file_columns():

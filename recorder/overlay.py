@@ -206,7 +206,6 @@ class Overlay:
         self._laps = c.create_text(52, 108, anchor="w", font=("Consolas", 15, "bold"), fill=COLOURS[MUTED], text="")
         self._pill = c.create_polygon(0, 0, 0, 0, smooth=True, fill="", outline="")
         self._lap = c.create_text(0, 108, anchor="e", font=("Segoe UI", 8, "bold"), fill=COLOURS[MUTED], text="")
-        self._pulse_on = False
 
     def _paint(self, rows: list[Row]) -> None:
         by = {row.label: row for row in rows}

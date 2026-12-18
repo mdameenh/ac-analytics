@@ -55,7 +55,7 @@ def record_stream(root: Path, info: SessionInfo, ticks: int, *, stream=None, con
     recorder.on_event(SessionEvent(EventKind.SESSION_STARTED, info))
     stream = stream or Stream(LAP)
     for values in drive(stream, ticks):
-        recorder.on_sample(Sample(values, 0, 0), info)
+        recorder.on_sample(Sample(values), info)
     if close:
         recorder.on_event(SessionEvent(EventKind.SESSION_ENDED, info, reason="status_off"))
     return recorder

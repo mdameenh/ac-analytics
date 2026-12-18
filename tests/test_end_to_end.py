@@ -13,7 +13,7 @@ from recorder.runner import Runner
 from recorder.session_detector import SessionDetector
 from recorder.simulator import SimulatedBackend
 from recorder.telemetry_sampler import TelemetrySampler
-from recorder.validate import format_report, validate_tree
+from oracle import problems
 
 from data_helpers import lap_files, load, session_dirs
 from test_sampler_and_runner import SimClock
@@ -57,10 +57,7 @@ def test_practice_session_end_to_end(tmp_path):
     assert 235 <= lap["lap"]["sample_count"] <= 241
     elapsed = [row[0] for row in lap["samples"]]
     assert elapsed[0] <= 100 and elapsed == sorted(set(elapsed)) and 11_800 <= elapsed[-1] < 12_000
-    report = validate_tree(tmp_path)
-    assert report.errors == [] and report.warnings == []
-    text = format_report(report)
-    assert "kept 3" in text and "0:12.000" in text and "track_limits" in text
+    assert problems(tmp_path) == []
 
 
 def test_race_session_is_stored_under_race_with_the_same_columns(tmp_path):
@@ -70,9 +67,7 @@ def test_race_session_is_stored_under_race_with_the_same_columns(tmp_path):
     assert kinds == ["practice", "race"]
     columns = {tuple(load(lap_files(d)[0])["columns"]) for d in session_dirs(tmp_path)}
     assert len(columns) == 1
-    report = validate_tree(tmp_path)
-    assert report.errors == [] and report.warnings == []
-    assert {s.type for s in report.sessions} == {"practice", "race"}
+    assert problems(tmp_path) == []
 
 
 def test_qualifying_is_never_recorded(tmp_path):
@@ -88,7 +83,7 @@ def test_a_late_recorder_start_still_records_the_first_lap(tmp_path):
     assert all(load(p)["lap"]["lap_time_ms"] == 12_000 for d in session_dirs(tmp_path) for p in lap_files(d))
     first = load(lap_files(session_dirs(tmp_path)[0])[0])
     assert 1_900 <= first["lap"]["quality"]["start_offset_ms"] <= 2_000
-    assert validate_tree(tmp_path).errors == []
+    assert problems(tmp_path) == []
 
 
 def test_recording_that_starts_mid_lap_does_not_produce_a_partial_lap(tmp_path):
@@ -105,7 +100,7 @@ def test_restart_creates_a_new_run_in_the_same_session(tmp_path):
     session = load(session_dir / "session.json")
     assert session["restarts"] == 1
     assert any(d["reason"] == "session_restart" for d in session["discarded"])
-    assert validate_tree(tmp_path).errors == []
+    assert problems(tmp_path) == []
 
 
 def test_game_exit_closes_the_session_and_keeps_finished_laps(tmp_path):
@@ -114,7 +109,7 @@ def test_game_exit_closes_the_session_and_keeps_finished_laps(tmp_path):
     session = load(session_dir / "session.json")
     assert session["status"] == "complete" and session["end_reason"] == "game_disconnected"
     assert len(session["laps"]) >= 2
-    assert validate_tree(tmp_path).errors == []
+    assert problems(tmp_path) == []
 
 
 def test_lower_sample_rate_still_records_laps(tmp_path):

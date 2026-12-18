@@ -95,7 +95,7 @@ def recorder_for(tmp_path):
 
 def run(rec, info, stream, ticks, mod=None):
     for values in drive(stream, ticks, mod):
-        rec.on_sample(Sample(values, 0, 0), info)
+        rec.on_sample(Sample(values), info)
 
 
 def test_session_statistics_count_saved_laps_and_track_the_fastest(tmp_path):
@@ -192,7 +192,7 @@ def test_a_restart_in_lap_one_is_counted_in_session_json_and_the_new_lap_is_save
     info = make_info()
     rec.on_event(SessionEvent(EventKind.SESSION_STARTED, info))
     for values in first + second:
-        rec.on_sample(Sample(values, 0, 0), info)
+        rec.on_sample(Sample(values), info)
     rec.on_event(SessionEvent(EventKind.SESSION_ENDED, info, reason="status_off"))
     (session_json,) = Path(tmp_path).rglob("session.json")
     doc = json.loads(session_json.read_text())

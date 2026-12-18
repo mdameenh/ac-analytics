@@ -15,6 +15,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Optional
 
+from recorder.sectors import sector_times
+
 SUPPORTED_SCHEMA_VERSIONS = {1}
 MAX_FILE_BYTES = 10 * 1024 * 1024
 REQUIRED_CHANNELS = ("elapsed_ms", "distance_m", "speed_kmh")
@@ -54,6 +56,25 @@ def check_version(doc, rel: str) -> None:
         raise BuildError(f"{rel}: unsupported schema_version {version!r}")
 
 
+def completed_sectors(lap: dict, columns: list, samples: list) -> Optional[list]:
+    """The stored sector times, completed from the lap's own samples when the file holds fewer than
+    three (laps recorded before the recorder could cope with a track whose game skips a sector).
+    Returns the stored value unchanged when nothing can be improved."""
+    stored = lap.get("sector_times_ms")
+    if isinstance(stored, list) and len(stored) >= 3 and None not in stored:
+        return stored
+    if "sector_index" not in columns or "last_sector_time_ms" not in columns:
+        return stored
+    si, ti = columns.index("sector_index"), columns.index("last_sector_time_ms")
+    rows = [(r[si], r[ti]) for r in samples]
+    final = stored[-1] if isinstance(stored, list) and stored else None
+    try:
+        rebuilt = sector_times(rows, final, lap.get("lap_time_ms"))
+    except TypeError:  # a malformed value somewhere: keep what the file says
+        return stored
+    return rebuilt if len(rebuilt) == 3 and None not in rebuilt else stored
+
+
 def lap_entry(lap_file: Path, session: dict, names: _Names, validate: Optional[Validate]) -> dict:
     rel = names.rel(lap_file)
     doc = load(lap_file, names)
@@ -83,7 +104,7 @@ def lap_entry(lap_file: Path, session: dict, names: _Names, validate: Optional[V
             "number": lap.get("number"),
             "run": lap.get("run"),
             "lap_time_ms": lap["lap_time_ms"],
-            "sector_times_ms": lap.get("sector_times_ms"),
+            "sector_times_ms": completed_sectors(lap, columns, samples),
             "sample_count": len(samples),
             "completed_at": lap.get("completed_at"),
             "top_speed_kmh": round(max(speeds), 1) if speeds else None,

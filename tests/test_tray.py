@@ -256,3 +256,10 @@ def test_the_example_settings_file_is_valid():
 
     example = Path(__file__).resolve().parents[1] / "ac-recorder.example.json"
     assert Config.from_file(example) == Config()  # it documents the defaults
+
+
+def test_a_quiet_second_start_says_nothing_and_succeeds(tmp_path, monkeypatch, no_dialogs_and_no_real_mutex):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(tray, "SingleInstance", lambda: _Guard(False))
+    assert tray.main(["--quiet", "--data-dir", str(tmp_path / "d")]) == 0
+    assert no_dialogs_and_no_real_mutex == []  # Content Manager may start it before every race

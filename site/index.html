@@ -36,7 +36,29 @@
       <article class="stat"><div class="label">Track</div><div class="value text" id="trackName">–</div><div class="foot" id="carName">&nbsp;</div></article>
       <article class="stat"><div class="label">Best lap speed</div>
         <div class="duo"><div><span class="k">Average</span><b class="mono" id="bestAvg">–</b></div><div><span class="k">Top</span><b class="mono" id="bestTop">–</b></div></div>
-        <div class="foot">km/h · on the best lap</div></article>
+        <div class="foot">km/h · best lap</div></article>
+    </section>
+
+    <section class="panel" id="idealPanel">
+      <header class="panel-head">
+        <div><div class="kicker">Potential</div><h2>Ideal lap</h2></div>
+        <label class="target">Target lap <input id="targetInput" type="text" inputmode="decimal" autocomplete="off" placeholder="1:50.000" aria-describedby="targetNote"></label>
+      </header>
+      <div id="idealEmpty" class="empty" hidden></div>
+      <div id="idealBody" class="ideal">
+        <div class="ideal-main">
+          <div class="label">Best sector of every lap</div>
+          <div class="value mono" id="idealTime">–</div>
+          <div class="foot" id="idealGain">&nbsp;</div>
+        </div>
+        <div class="table-wrap">
+          <table class="ideal-table">
+            <thead><tr><th></th><th>S1</th><th>S2</th><th>S3</th><th>Lap</th></tr></thead>
+            <tbody id="idealRows"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="note" id="targetNote">Optional: enter a target lap time. It is shared out over the sectors in the proportions of your best sectors; the gap shows how far each sector of your best laps is from it.</div>
     </section>
 
     <div class="split">
@@ -76,6 +98,8 @@
   </main>
 
   <footer><span>AC Analytics · Practice</span><span id="dataFoot">Loading…</span></footer>
+  <script src="ideal.js"></script>
+  <script src="clean.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

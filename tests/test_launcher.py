@@ -32,3 +32,7 @@ def test_starts_the_tray_app_without_a_console_from_the_repository_folder():
 def test_a_missing_python_is_explained_not_silent():
     body = text()
     assert "python.org" in body and re.search(r"^:no_python\r?\n(?:.*\r?\n)*?pause", body, re.M)
+
+
+def test_the_tray_start_passes_its_arguments_on():
+    assert re.search(r"recorder\.tray %\*", text())  # start-recorder.bat --quiet

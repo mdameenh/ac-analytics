@@ -1,6 +1,7 @@
 @echo off
 rem  Starts AC Recorder: a tray icon, the status overlay and the dashboard on this computer.
-rem  Double-click it. The first run sets up a private Python environment (.venv) and needs internet.
+rem  Double-click it, or run it with --quiet from Content Manager (no message if it is already running).
+rem  The first run sets up a private Python environment (.venv) and needs internet.
 setlocal
 cd /d "%~dp0"
 
@@ -25,7 +26,7 @@ copy /y requirements.txt ".venv\requirements-installed.txt" >nul
 if errorlevel 1 goto fail
 
 rem  pythonw = no console window. The icon appears near the clock.
-start "" ".venv\Scripts\pythonw.exe" -m recorder.tray
+start "" ".venv\Scripts\pythonw.exe" -m recorder.tray %*
 exit /b 0
 
 :find_python

@@ -10,18 +10,25 @@ from __future__ import annotations
 
 import logging
 import time
+from dataclasses import dataclass
 from typing import Callable, Optional
 
 from recorder.ac_shared_memory import AcConnection, AcPages
 from recorder.config import Config
 from recorder.session_detector import EventKind, SessionDetector, SessionEvent, SessionInfo
-from recorder.telemetry_sampler import Sample, SamplerStats, TelemetrySampler
+from recorder.telemetry_sampler import Sample, TelemetrySampler
 
 log = logging.getLogger(__name__)
 
 EventHook = Callable[[SessionEvent], None]
 SampleHook = Callable[[Sample, SessionInfo], None]
 TickHook = Callable[[Optional[AcPages], SessionDetector], None]
+
+
+@dataclass
+class RunStats:
+    samples: int = 0
+    skipped_ticks: int = 0  # ticks dropped because the loop fell behind
 
 
 class Runner:
@@ -48,17 +55,16 @@ class Runner:
         self._on_tick = on_tick
         self._clock = clock
         self._sleep = sleep
-        self.stats = SamplerStats()
+        self.stats = RunStats()
 
     def run(
         self,
         *,
         max_seconds: Optional[float] = None,
         stop: Optional[Callable[[], bool]] = None,
-    ) -> SamplerStats:
+    ) -> RunStats:
         clock, period = self._clock, self._period
         start = clock()
-        cpu_start = time.process_time()
         next_tick = start
         session_t0: Optional[float] = None
         log.info("loop started (period %.1f ms)", period * 1000)
@@ -76,7 +82,6 @@ class Runner:
                 for event in self._detector.update(pages):
                     if event.kind in (EventKind.SESSION_STARTED, EventKind.SESSION_RESTARTED):
                         session_t0 = t_read
-                        self.stats.break_sequence()
                     if event.kind == EventKind.SESSION_STARTED and pages is not None:
                         for warning in pages.layout_warnings():
                             log.warning("layout check: %s", warning)
@@ -93,12 +98,10 @@ class Runner:
                     if session_t0 is None:
                         session_t0 = t_read
                     sample = self._sampler.sample(pages, (t_read - session_t0) * 1000.0)
-                    self.stats.record(sample, t_read)
+                    self.stats.samples += 1
                     info = self._detector.info
                     if self._on_sample and info is not None:
                         self._on_sample(sample, info)
-                else:
-                    self.stats.break_sequence()  # not sampling: do not compare across the gap
 
                 next_tick += period
                 behind = clock() - next_tick
@@ -108,7 +111,5 @@ class Runner:
                     self.stats.skipped_ticks += skipped
                     log.warning("loop fell behind; skipped %d tick(s)", skipped)
         finally:
-            self.stats.wall_seconds = clock() - start
-            self.stats.cpu_seconds = time.process_time() - cpu_start
-            log.info("loop stopped after %.1f s", self.stats.wall_seconds)
+            log.info("loop stopped after %.1f s", clock() - start)
         return self.stats

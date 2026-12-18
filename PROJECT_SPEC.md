@@ -105,6 +105,7 @@ AC (Content Manager) -> Recorder -> local lap JSON (practice/ | race/)
 - Serves `site/`, `/data/...` = the data folder (only `.json` files, nothing outside it) and `/index.json`, rebuilt when a recorded file is added or changed. Files that cannot be used are skipped and logged once; one bad file does not hide the others.
 - Requests whose Host is not 127.0.0.1/localhost on this port are refused (guards against DNS rebinding). No data leaves the computer.
 - Tray: "Open dashboard" item (also the default action of a click on the icon) opens it in the default browser. The recorder never depends on the dashboard: if it cannot start, recording continues.
+- `start-recorder.bat --quiet` (arguments are passed on to the tray app): a start while the recorder runs does nothing and shows no message. Meant for Content Manager's pre-race command.
 - Pages (D-01) and the local server share one index builder; CI additionally validates against the JSON Schemas (strict), the local server does not (lenient).
 
 ## 6. Dashboard requirements (`site/`, `data/`)
@@ -118,7 +119,7 @@ AC (Content Manager) -> Recorder -> local lap JSON (practice/ | race/)
 **D-02 Analysis UI**
 - Sections: Practice and Race.
 - Browse sessions and laps; filter by date, track, layout and car.
-- Show best lap, average and top speed of the best lap, and a table of the fastest 10 laps of the current filter (always 10 at most, no lap number column, no lap-time progression chart). Laps are compared by colour, up to 3.
+- Show best lap, average and top speed of the best lap, an ideal-lap panel (best of each sector over all laps of one track and car, using only laps whose sector times add up to the lap time within 150 ms; optional target lap time, saved in the browser per track, shared over the sectors in the proportions of the best sectors; maths in `site/ideal.js`, tested with node), and a table of the fastest 10 laps of the current filter (always 10 at most, no lap number column, no lap-time progression chart). Laps are compared by colour, up to 3.
 - Compare two laps; plot speed, throttle, brake, gear and other channels against distance.
 - Show only metrics present in the data; missing optional channels must not break the UI.
 
@@ -195,6 +196,7 @@ Do not proceed until a milestone's acceptance criteria are demonstrated.
 - One JSON file per retained lap plus `session.json`; 20 Hz configurable; invalid laps and out-laps discarded.
 - Race uses the same driver-only channels as Practice.
 - On-screen display is an external always-on-top overlay with four rows (R-06). An in-game AC app was considered and dropped for now.
+- The recorder can be started from Content Manager's pre-race command (`start-recorder.bat --quiet`), entered by the owner in Content Manager's settings; nothing in Content Manager or AC is changed by the repository. A stop script with a self-closing dashboard was built and removed again (2026-12-14): the owner does not want a background process that outlives the recorder. The recorder is closed from the tray.
 
 **Open**
 - Privacy: accept public lap data on GitHub Pages, or use a host with access control (for example Cloudflare Pages with Access) while keeping the same static design?
@@ -211,6 +213,8 @@ Do not proceed until a milestone's acceptance criteria are demonstrated.
 **Decided in recent steps**
 - Lap rules (recorder): the game decides what a lap is; kept unless pit lane, too short, no lap time, recorder joined mid-lap (first sample more than 5 s in), samples do not reach the game's lap time, or the validity heuristic (more than 2 tyres out, penalty added). Timer glitches at lap edges are trimmed, not discarded. Every discard is listed with a reason in `session.json`.
 - Restarts: normally seen as the lap counter dropping. A restart during lap 1 leaves the counter at 0, so the lap detector also treats a lap timer that jumps back more than 1 s and then keeps running (5 samples, counter unchanged) as a restart: the old lap is discarded as `session_restart`, the run number and `restarts` count increase, and the live LAP row starts clean (fix for a restarted lap 1 showing the old invalid flag).
+- Cleanup (2026-12-14): the command-line diagnostics (`recorder.main`: record, validate, monitor, sample, snapshot, channels), the data validator (`validate.py`), the generated `docs/channels.md` and the sampling statistics were removed: the tray app is the only way to run the recorder (`python -m recorder` = the tray app). Schema and file checks live in `scripts/build_index.py` (CI) and `tests/oracle.py` (tests). R1/R4's "report" tooling is therefore gone; the channel list is `recorder/channels.py`.
+- Sectors (2026-12-13): a track whose game skips a sector (index 0 -> 2) gets the missing one as lap time minus the other two (recorder and index builder, `recorder/sectors.py`). Gear: the game reports neutral for 1-2 samples in a shift; the dashboard leaves those out (`site/clean.js`), raw files are untouched. Stats row stays four across down to 860 px.
 - Tray app: `pystray` + Pillow, one thread records, one icon (grey waiting, green recording, ring paused, orange problem). Menu: two status lines, Pause/Resume, Open dashboard (click on the icon), Show overlay (checked), Open data folder, Open log, Quit. Single instance (named mutex). Laps (`data/`), logs and an optional `ac-recorder.json` live in the repository folder. Started by `start-recorder.bat` (`pythonw`, no console). The exe packaging was dropped (2026-12-12): it needed copying build results out of the repository. No installer, no autostart.
 - Single repository (2026-12-11): easier to maintain now that the interfaces are stable. One `schema/`, one `.venv`, one test run, one workflow. The recorder's default output folder is `data/` again (2026-12-12): what is recorded is where the dashboard and git expect it, and nothing is published until committed.
 - Dashboard build tests run on a small fixed fixture (`tests/fixtures/`), never on `data/`, so growing the data cannot break them; bad real data fails the build step (`scripts/build_index.py`) instead.
@@ -222,6 +226,7 @@ Do not proceed until a milestone's acceptance criteria are demonstrated.
 
 **Open for the live test**
 - Whether race lap 1 from the grid is counted by the game, and whether it is kept.
+- Content Manager: the exact name of its pre-race command field and whether it runs a `.bat` directly.
 - Lap 2 of the real session was kept with 2 tyres out (the limit): compare with the game's own validity.
 - Whether the tyres-out heuristic matches the game's own invalidation, and what `penalties_enabled` reads.
 - Sector times: resolved, the game reports per-sector times (they sum to the lap time).

@@ -18,7 +18,7 @@ from recorder.json_writer import (
     write_new_file,
 )
 from recorder.lap_detector import LapResult
-from recorder.validate import _validators
+from oracle import validators as _validators
 
 from data_helpers import kept_results, lap_files, load, make_info
 
